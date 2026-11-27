@@ -1,0 +1,950 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && userEmailLower() == 'cobando.ia@gmail.com';
+    }
+
+    function isAuthorizedInstructor() {
+      return isVerifiedEmail() && (
+        isBootstrappedAdmin()
+        || (
+          exists(/databases/$(database)/documents/instructores_autorizados/$(userEmailLower()))
+          && get(/databases/$(database)/documents/instructores_autorizados/$(userEmailLower())).data.active == true
+        )
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160 && val.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(arr, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isAllowedBadgeList(arr) {
+      return isStringList(arr, 10, 48)
+        && (
+          arr.size() == 0
+          || arr.hasOnly([
+            'primer_diagnostico',
+            'embajador_identidad',
+            'guardian_reglamento',
+            'racha_x5',
+            'apropiacion_total',
+            'voz_activa'
+          ])
+        );
+    }
+
+    function isAllowedModuleList(arr) {
+      return isStringList(arr, 4, 32)
+        && (
+          arr.size() == 0
+          || arr.hasOnly(['identidad', 'reglamento', 'evaluacion', 'sala'])
+        );
+    }
+
+    function isFichaOwner(fichaId) {
+      return isAuthorizedInstructor()
+        && exists(/databases/$(database)/documents/fichas/$(fichaId))
+        && get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid == request.auth.uid;
+    }
+
+    function matchesFichaAccessHash(fichaId, submittedHash) {
+      return isBoundedString(submittedHash, 64, 64)
+        && exists(/databases/$(database)/documents/fichas/$(fichaId)/credenciales/verificacion)
+        && submittedHash == get(/databases/$(database)/documents/fichas/$(fichaId)/credenciales/verificacion).data.aulaAccessHash;
+    }
+
+    function isValidAxisScore(axis) {
+      return axis is map
+        && axis.keys().hasAll(['correct', 'total', 'percentage'])
+        && axis.keys().hasOnly(['correct', 'total', 'percentage'])
+        && axis.correct is int && axis.correct >= 0 && axis.correct <= 50
+        && axis.total is int && axis.total >= 1 && axis.total <= 50
+        && axis.correct <= axis.total
+        && axis.percentage is int && axis.percentage >= 0 && axis.percentage <= 100;
+    }
+
+    function isValidAxisBreakdown(breakdown) {
+      return breakdown is map
+        && breakdown.keys().hasAll(['identidad', 'derechos', 'deberes', 'debido_proceso'])
+        && breakdown.keys().hasOnly(['identidad', 'derechos', 'deberes', 'debido_proceso'])
+        && isValidAxisScore(breakdown.identidad)
+        && isValidAxisScore(breakdown.derechos)
+        && isValidAxisScore(breakdown.deberes)
+        && isValidAxisScore(breakdown.debido_proceso);
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidAuthorizedInstructor(data) {
+      return data.keys().hasAll(['email', 'displayName', 'active', 'addedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'active', 'addedByUid', 'createdAt', 'updatedAt'])
+        && isValidEmailId(data.email)
+        && isBoundedString(data.displayName, 2, 100)
+        && data.active is bool
+        && isValidId(data.addedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstructor(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.displayName, 1, 100)
+        && data.role in ['instructor', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFicha(data) {
+      return data.keys().hasAll([
+          'codigoFicha', 'nombrePrograma', 'centroFormacion', 'jornada', 'estado',
+          'instructorUid', 'instructorName', 'rankingMode',
+          'evaluacionAbierta', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'codigoFicha', 'nombrePrograma', 'centroFormacion', 'regional', 'modalidad',
+          'jornada', 'fechaInicio', 'fechaFin', 'estado', 'instructorUid', 'instructorName',
+          'aulaAccessCode', 'aulaAccessHash', 'rankingMode', 'videoPresentacionId',
+          'videoHimnoId', 'evaluacionAbierta', 'umbralApropiacion', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.codigoFicha) && data.codigoFicha.size() >= 3 && data.codigoFicha.size() <= 24
+        && isBoundedString(data.nombrePrograma, 2, 120)
+        && isBoundedString(data.centroFormacion, 2, 120)
+        && (!('regional' in data) || isBoundedString(data.regional, 0, 120))
+        && (!('modalidad' in data) || data.modalidad in ['Presencial', 'Virtual', 'A distancia'])
+        && data.jornada in ['Diurna', 'Nocturna', 'Mixta', 'Fines de Semana', 'No aplica']
+        && (!('fechaInicio' in data) || (isBoundedString(data.fechaInicio, 0, 20) && data.fechaInicio.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('fechaFin' in data) || (isBoundedString(data.fechaFin, 0, 20) && data.fechaFin.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')))
+        && data.estado in ['activa', 'cerrada']
+        && isValidId(data.instructorUid)
+        && isBoundedString(data.instructorName, 2, 100)
+        && (!('aulaAccessCode' in data) || isBoundedString(data.aulaAccessCode, 4, 20))
+        && (!('aulaAccessHash' in data) || isBoundedString(data.aulaAccessHash, 64, 64))
+        && data.rankingMode in ['completo', 'solo_top3', 'oculto']
+        && (!('videoPresentacionId' in data) || isBoundedString(data.videoPresentacionId, 0, 20))
+        && (!('videoHimnoId' in data) || isBoundedString(data.videoHimnoId, 0, 20))
+        && data.evaluacionAbierta is bool
+        && (!('umbralApropiacion' in data) || (data.umbralApropiacion is int && data.umbralApropiacion >= 50 && data.umbralApropiacion <= 95))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFichaDirectory(data) {
+      return data.keys().hasAll([
+          'codigoFicha', 'nombrePrograma', 'centroFormacion', 'jornada', 'estado',
+          'instructorUid', 'instructorName', 'rankingMode', 'evaluacionAbierta', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'codigoFicha', 'nombrePrograma', 'centroFormacion', 'regional', 'modalidad',
+          'jornada', 'fechaInicio', 'fechaFin', 'estado', 'instructorUid', 'instructorName',
+          'rankingMode', 'videoPresentacionId', 'videoHimnoId', 'evaluacionAbierta',
+          'umbralApropiacion', 'updatedAt'
+        ])
+        && isValidId(data.codigoFicha) && data.codigoFicha.size() >= 3 && data.codigoFicha.size() <= 24
+        && isBoundedString(data.nombrePrograma, 2, 120)
+        && isBoundedString(data.centroFormacion, 2, 120)
+        && (!('regional' in data) || isBoundedString(data.regional, 0, 120))
+        && (!('modalidad' in data) || data.modalidad in ['Presencial', 'Virtual', 'A distancia'])
+        && data.jornada in ['Diurna', 'Nocturna', 'Mixta', 'Fines de Semana', 'No aplica']
+        && (!('fechaInicio' in data) || (isBoundedString(data.fechaInicio, 0, 20) && data.fechaInicio.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('fechaFin' in data) || (isBoundedString(data.fechaFin, 0, 20) && data.fechaFin.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')))
+        && data.estado in ['activa', 'cerrada']
+        && isValidId(data.instructorUid)
+        && isBoundedString(data.instructorName, 2, 100)
+        && data.rankingMode in ['completo', 'solo_top3', 'oculto']
+        && (!('videoPresentacionId' in data) || isBoundedString(data.videoPresentacionId, 0, 20))
+        && (!('videoHimnoId' in data) || isBoundedString(data.videoHimnoId, 0, 20))
+        && data.evaluacionAbierta is bool
+        && (!('umbralApropiacion' in data) || (data.umbralApropiacion is int && data.umbralApropiacion >= 50 && data.umbralApropiacion <= 95))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFichaCredential(credId, data) {
+      return data.keys().hasAll(['codigoFicha', 'instructorUid', 'updatedAt'])
+        && isValidId(data.codigoFicha) && data.codigoFicha.size() >= 3 && data.codigoFicha.size() <= 24
+        && isValidId(data.instructorUid)
+        && data.updatedAt is timestamp
+        && (
+          (
+            credId == 'aula'
+            && data.keys().hasAll(['codigoFicha', 'instructorUid', 'aulaAccessCode', 'updatedAt'])
+            && data.keys().hasOnly(['codigoFicha', 'instructorUid', 'aulaAccessCode', 'updatedAt'])
+            && isBoundedString(data.aulaAccessCode, 4, 20)
+          )
+          || (
+            credId == 'verificacion'
+            && data.keys().hasAll(['codigoFicha', 'instructorUid', 'aulaAccessHash', 'updatedAt'])
+            && data.keys().hasOnly(['codigoFicha', 'instructorUid', 'aulaAccessHash', 'updatedAt'])
+            && isBoundedString(data.aulaAccessHash, 64, 64)
+          )
+        );
+    }
+
+    function isValidApprenticeDocLock(data) {
+      return data.keys().hasAll([
+          'docKey', 'documentId', 'uid', 'fichaCodigo', 'instructorUid',
+          'pinHash', 'pinSalt', 'pinResetRequired', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'docKey', 'documentId', 'uid', 'fichaCodigo', 'instructorUid',
+          'pinHash', 'pinSalt', 'pinCheckHash', 'pinResetRequired', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.docKey) && data.docKey.size() >= 7 && data.docKey.size() <= 40
+        && isValidId(data.documentId) && data.documentId.size() >= 3 && data.documentId.size() <= 30
+        && data.docKey == ('doc_' + data.documentId)
+        && isValidId(data.uid)
+        && isValidId(data.fichaCodigo) && data.fichaCodigo.size() >= 3 && data.fichaCodigo.size() <= 24
+        && isValidId(data.instructorUid)
+        && isBoundedString(data.pinHash, 64, 128)
+        && isBoundedString(data.pinSalt, 16, 64)
+        && (!('pinCheckHash' in data) || isBoundedString(data.pinCheckHash, 64, 128))
+        && data.pinResetRequired is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApprentice(data) {
+      return data.keys().hasAll([
+          'uid', 'instructorUid', 'fichaCodigo', 'docKey', 'documentId', 'nombreCompleto',
+          'aulaAccessHashSubmitted', 'puntosTotales', 'mejorRacha', 'insignias',
+          'modulosCompletados', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'instructorUid', 'fichaCodigo', 'docKey', 'documentId', 'nombreCompleto',
+          'aulaAccessHashSubmitted', 'puntosTotales', 'mejorRacha', 'insignias',
+          'modulosCompletados', 'lastEvalId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.instructorUid)
+        && isValidId(data.fichaCodigo) && data.fichaCodigo.size() >= 3 && data.fichaCodigo.size() <= 24
+        && isValidId(data.docKey) && data.docKey == ('doc_' + data.documentId)
+        && isValidId(data.documentId) && data.documentId.size() >= 3 && data.documentId.size() <= 30
+        && isBoundedString(data.nombreCompleto, 2, 100)
+        && isBoundedString(data.aulaAccessHashSubmitted, 64, 64)
+        && data.puntosTotales is int && data.puntosTotales >= 0 && data.puntosTotales <= 100000
+        && data.mejorRacha is int && data.mejorRacha >= 0 && data.mejorRacha <= 100
+        && isAllowedBadgeList(data.insignias)
+        && isAllowedModuleList(data.modulosCompletados)
+        && (!('lastEvalId' in data) || isBoundedString(data.lastEvalId, 0, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluation(data) {
+      return data.keys().hasAll([
+          'fichaCodigo', 'instructorUid', 'apprenticeUid', 'apprenticeName',
+          'documentId', 'program', 'score', 'totalQuestions', 'percentage',
+          'rachaMaxima', 'puntosGamificados', 'bonoRacha', 'insignias', 'axisBreakdown', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'fichaCodigo', 'instructorUid', 'apprenticeUid', 'apprenticeName',
+          'documentId', 'program', 'score', 'totalQuestions', 'percentage',
+          'rachaMaxima', 'puntosGamificados', 'bonoRacha', 'insignias', 'axisBreakdown', 'createdAt'
+        ])
+        && isValidId(data.fichaCodigo) && data.fichaCodigo.size() >= 3 && data.fichaCodigo.size() <= 24
+        && isValidId(data.instructorUid)
+        && isValidId(data.apprenticeUid)
+        && isBoundedString(data.apprenticeName, 2, 100)
+        && isBoundedString(data.documentId, 3, 30)
+        && isBoundedString(data.program, 2, 120)
+        && data.score is int && data.score >= 0 && data.score <= 50
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50
+        && data.score <= data.totalQuestions
+        && data.percentage is int && data.percentage >= 0 && data.percentage <= 100
+        && data.rachaMaxima is int && data.rachaMaxima >= 0 && data.rachaMaxima <= data.score
+        && data.puntosGamificados is int && data.puntosGamificados >= 0 && data.puntosGamificados <= 50000
+        && data.bonoRacha is int && data.bonoRacha >= 0 && data.bonoRacha <= 5000
+        && isAllowedBadgeList(data.insignias)
+        && isValidAxisBreakdown(data.axisBreakdown)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRankingBoard(data) {
+      return data.keys().hasAll(['fichaCodigo', 'instructorUid', 'rankingMode', 'entries', 'updatedAt'])
+        && data.keys().hasOnly(['fichaCodigo', 'instructorUid', 'rankingMode', 'entries', 'updatedAt'])
+        && isValidId(data.fichaCodigo) && data.fichaCodigo.size() >= 3 && data.fichaCodigo.size() <= 24
+        && isValidId(data.instructorUid)
+        && data.rankingMode in ['completo', 'solo_top3', 'oculto']
+        && data.entries is list && data.entries.size() <= 60
+        && (
+          data.entries.size() == 0
+          || (
+            data.entries[0] is map
+            && data.entries[0].keys().hasOnly([
+              'uid', 'aliasPublico', 'puntosTotales', 'mejorRacha', 'insignias'
+            ])
+          )
+        )
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTraceabilityEvent(data) {
+      return data.keys().hasAll([
+          'uid', 'instructorUid', 'fichaCodigo', 'documentId',
+          'nombreAprendiz', 'tipoEvento', 'detalle', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'instructorUid', 'fichaCodigo', 'documentId',
+          'nombreAprendiz', 'tipoEvento', 'detalle', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.instructorUid)
+        && isValidId(data.fichaCodigo) && data.fichaCodigo.size() >= 3 && data.fichaCodigo.size() <= 24
+        && isBoundedString(data.documentId, 3, 30)
+        && isBoundedString(data.nombreAprendiz, 2, 100)
+        && data.tipoEvento in [
+          'ingreso_plataforma',
+          'modulo_identidad',
+          'video_abierto',
+          'video_visto',
+          'caso_reglamento',
+          'evaluacion_completada',
+          'participacion_sala'
+        ]
+        && isBoundedString(data.detalle, 1, 240)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInstitutionalSymbolId(symbolId) {
+      return symbolId in ['escudo', 'bandera', 'logosimbolo'];
+    }
+
+    function isValidInstitutionalAsset(data) {
+      return data.keys().hasAll([
+          'symbolId', 'title', 'imageDataUrl', 'sourceNote', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'symbolId', 'title', 'imageDataUrl', 'sourceNote', 'updatedByUid', 'updatedAt'
+        ])
+        && isValidInstitutionalSymbolId(data.symbolId)
+        && isBoundedString(data.title, 2, 100)
+        && isBoundedString(data.imageDataUrl, 30, 700000)
+        && data.imageDataUrl.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')
+        && isBoundedString(data.sourceNote, 0, 200)
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfigId(configId) {
+      return configId == 'manual_audiovisual_aprendiz';
+    }
+
+    function isValidGoogleDriveUrl(url) {
+      return isBoundedString(url, 24, 512)
+        && url.matches('^https://drive\\.google\\.com/(file/d/[a-zA-Z0-9_\\-]{10,120}(/[a-zA-Z0-9_\\-]*)?(\\?[a-zA-Z0-9_\\-=&%.]+)?|(open|uc)\\?[a-zA-Z0-9_\\-=&%.]*id=[a-zA-Z0-9_\\-]{10,120}[a-zA-Z0-9_\\-=&%.]*|drive/(u/[0-9]+/)?folders/[a-zA-Z0-9_\\-]{10,120}(\\?[a-zA-Z0-9_\\-=&%.]+)?)$');
+    }
+
+    function isValidPlatformConfigResource(data) {
+      return data.keys().hasAll(['configId', 'driveUrl', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['configId', 'driveUrl', 'updatedByUid', 'updatedAt'])
+        && isValidPlatformConfigId(data.configId)
+        && isValidGoogleDriveUrl(data.driveUrl)
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Connection Probe (Startup Online Verification)
+    // =========================================================================
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    // =========================================================================
+    // Configuracion Institucional (Imágenes oficiales SENA sin PII)
+    // =========================================================================
+    match /configuracion_institucional/{symbolId} {
+      allow get: if isValidInstitutionalSymbolId(symbolId);
+      allow list: if false;
+      allow create, update: if isBootstrappedAdmin()
+        && isValidInstitutionalSymbolId(symbolId)
+        && isValidInstitutionalAsset(incoming())
+        && incoming().symbolId == symbolId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isBootstrappedAdmin() && isValidInstitutionalSymbolId(symbolId);
+    }
+
+    // =========================================================================
+    // Configuracion Plataforma (Manual audiovisual del aprendiz en Google Drive)
+    // =========================================================================
+    match /configuracion_plataforma/{configId} {
+      allow get: if isValidId(configId) && isValidPlatformConfigId(configId);
+      allow list: if false;
+      allow create, update: if isBootstrappedAdmin()
+        && isValidId(configId)
+        && isValidPlatformConfigId(configId)
+        && isValidPlatformConfigResource(incoming())
+        && incoming().configId == configId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isBootstrappedAdmin()
+        && isValidId(configId)
+        && isValidPlatformConfigId(configId);
+    }
+
+    // =========================================================================
+    // Authorized Instructors Allowlist (Managed strictly by Bootstrapped Admin)
+    // =========================================================================
+    match /instructores_autorizados/{emailLower} {
+      allow get: if isVerifiedEmail()
+        && isValidEmailId(emailLower)
+        && (userEmailLower() == emailLower || isBootstrappedAdmin());
+
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isBootstrappedAdmin()
+        && isValidEmailId(emailLower)
+        && isValidAuthorizedInstructor(incoming())
+        && incoming().email.lower() == emailLower
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isBootstrappedAdmin()
+        && isValidEmailId(emailLower)
+        && isValidAuthorizedInstructor(incoming())
+        && incoming().email == existing().email
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'active', 'updatedAt']);
+
+      allow delete: if isBootstrappedAdmin() && isValidEmailId(emailLower);
+    }
+
+    // =========================================================================
+    // Instructores Collection
+    // =========================================================================
+    match /instructores/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAuthorizedInstructor()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidInstructor(incoming())
+        && incoming().uid == request.auth.uid
+        && (incoming().role == 'instructor' || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedInstructor()
+        && isValidId(uid)
+        && (request.auth.uid == uid || isBootstrappedAdmin())
+        && isValidInstructor(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin()
+          || (
+            incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // =========================================================================
+    // Fichas Directorio (Metadatos no sensibles, sin credenciales ni listado)
+    // =========================================================================
+    match /fichas_directorio/{fichaId} {
+      allow get: if isSignedIn() && isValidId(fichaId);
+      allow list: if false;
+      allow create: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && isValidFichaDirectory(incoming())
+        && incoming().codigoFicha == fichaId
+        && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+        && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && isValidFichaDirectory(incoming())
+        && incoming().codigoFicha == existing().codigoFicha
+        && incoming().instructorUid == existing().instructorUid
+        && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+    }
+
+    // =========================================================================
+    // Fichas Collection & Subcollections
+    // =========================================================================
+    match /fichas/{fichaId} {
+      allow get: if isSignedIn()
+        && isValidId(fichaId)
+        && (
+          existing().instructorUid == request.auth.uid
+          || isBootstrappedAdmin()
+          || exists(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+        );
+
+      allow list: if isVerifiedEmail()
+        && (existing().instructorUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && isValidFicha(incoming())
+        && incoming().instructorUid == request.auth.uid
+        && incoming().codigoFicha == fichaId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && isValidFicha(incoming())
+        && (existing().instructorUid == request.auth.uid || isBootstrappedAdmin())
+        && incoming().instructorUid == existing().instructorUid
+        && incoming().codigoFicha == existing().codigoFicha
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombrePrograma',
+            'centroFormacion',
+            'regional',
+            'modalidad',
+            'jornada',
+            'fechaInicio',
+            'fechaFin',
+            'estado',
+            'aulaAccessCode',
+            'aulaAccessHash',
+            'rankingMode',
+            'videoPresentacionId',
+            'videoHimnoId',
+            'evaluacionAbierta',
+            'umbralApropiacion',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isAuthorizedInstructor()
+        && isValidId(fichaId)
+        && (existing().instructorUid == request.auth.uid || isBootstrappedAdmin());
+
+      // Subcollection: Credenciales Privadas de Aula (Nunca legibles por aprendices)
+      match /credenciales/{credId} {
+        allow get: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && credId in ['aula', 'verificacion']
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+
+        allow list: if false;
+
+        allow create: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && credId in ['aula', 'verificacion']
+          && isValidFichaCredential(credId, incoming())
+          && exists(/databases/$(database)/documents/fichas/$(fichaId))
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+          && incoming().codigoFicha == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && credId in ['aula', 'verificacion']
+          && isValidFichaCredential(credId, incoming())
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+          && incoming().codigoFicha == existing().codigoFicha
+          && incoming().instructorUid == existing().instructorUid
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+
+      // Subcollection: Bloqueo Anti-Suplantación por Documento Ficticio
+      match /documentos/{docKey} {
+        allow get: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(docKey)
+          && (
+            resource == null
+            || existing().uid == request.auth.uid
+            || isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && (
+            existing().uid == request.auth.uid
+            || existing().instructorUid == request.auth.uid
+            || isBootstrappedAdmin()
+          );
+
+        allow create: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(docKey)
+          && isValidApprenticeDocLock(incoming())
+          && 'pinCheckHash' in incoming()
+          && incoming().docKey == docKey
+          && incoming().uid == request.auth.uid
+          && incoming().pinResetRequired == false
+          && exists(/databases/$(database)/documents/fichas/$(fichaId))
+          && get(/databases/$(database)/documents/fichas/$(fichaId)).data.estado == 'activa'
+          && incoming().fichaCodigo == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && existsAfter(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(docKey)
+          && isValidApprenticeDocLock(incoming())
+          && incoming().docKey == existing().docKey
+          && incoming().documentId == existing().documentId
+          && incoming().fichaCodigo == existing().fichaCodigo
+          && incoming().instructorUid == existing().instructorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              (isFichaOwner(fichaId) || isBootstrappedAdmin())
+              && incoming().uid == existing().uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['pinResetRequired', 'updatedAt'])
+            )
+            || (
+              existing().uid == request.auth.uid
+              && existing().pinResetRequired == false
+              && !('pinCheckHash' in existing())
+              && 'pinCheckHash' in incoming()
+              && incoming().uid == existing().uid
+              && incoming().pinHash == existing().pinHash
+              && incoming().pinSalt == existing().pinSalt
+              && incoming().pinResetRequired == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['pinCheckHash', 'updatedAt'])
+            )
+            || (
+              existing().pinResetRequired == false
+              && 'pinCheckHash' in existing()
+              && exists(/databases/$(database)/documents/fichas/$(fichaId))
+              && get(/databases/$(database)/documents/fichas/$(fichaId)).data.estado == 'activa'
+              && incoming().uid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'updatedAt'])
+              && !exists(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid)).data.docKey == existing().docKey
+              && getAfter(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid)).data.aulaAccessHashSubmitted == existing().pinCheckHash
+            )
+            || (
+              existing().pinResetRequired == true
+              && exists(/databases/$(database)/documents/fichas/$(fichaId))
+              && get(/databases/$(database)/documents/fichas/$(fichaId)).data.estado == 'activa'
+              && incoming().uid == request.auth.uid
+              && incoming().pinResetRequired == false
+              && 'pinCheckHash' in incoming()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'pinHash', 'pinSalt', 'pinCheckHash', 'pinResetRequired', 'updatedAt'])
+              && existsAfter(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+            )
+          );
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && isValidId(docKey)
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+
+      // Subcollection: Aprendices
+      match /aprendices/{uid} {
+        allow get: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(uid)
+          && (
+            request.auth.uid == uid
+            || isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && (
+            existing().uid == request.auth.uid
+            || existing().instructorUid == request.auth.uid
+            || isBootstrappedAdmin()
+          );
+
+        allow create: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(uid)
+          && isValidApprentice(incoming())
+          && incoming().uid == uid
+          && (request.auth.uid == uid || isBootstrappedAdmin())
+          && exists(/databases/$(database)/documents/fichas/$(fichaId))
+          && get(/databases/$(database)/documents/fichas/$(fichaId)).data.estado == 'activa'
+          && incoming().fichaCodigo == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && (
+            isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+            || matchesFichaAccessHash(fichaId, incoming().aulaAccessHashSubmitted)
+            || (
+              exists(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey))
+              && get(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey)).data.pinResetRequired == false
+              && 'pinCheckHash' in get(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey)).data
+              && incoming().aulaAccessHashSubmitted == get(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey)).data.pinCheckHash
+            )
+          )
+          && existsAfter(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey))
+          && getAfter(/databases/$(database)/documents/fichas/$(fichaId)/documentos/$(incoming().docKey)).data.uid == uid
+          && incoming().puntosTotales == 0
+          && incoming().mejorRacha == 0
+          && incoming().insignias.size() == 0
+          && incoming().modulosCompletados.size() == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(uid)
+          && isValidApprentice(incoming())
+          && incoming().uid == existing().uid
+          && incoming().instructorUid == existing().instructorUid
+          && incoming().fichaCodigo == existing().fichaCodigo
+          && incoming().docKey == existing().docKey
+          && incoming().documentId == existing().documentId
+          && incoming().aulaAccessHashSubmitted == existing().aulaAccessHashSubmitted
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              (isFichaOwner(fichaId) || isBootstrappedAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'nombreCompleto', 'puntosTotales', 'mejorRacha', 'insignias', 'modulosCompletados', 'lastEvalId', 'updatedAt'
+              ])
+            )
+            || (
+              // El aprendiz solo puede editar su nombre o sincronizar puntajes verificados atómicamente
+              request.auth.uid == uid
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['nombreCompleto', 'updatedAt'])
+                || (
+                  // Sincronización atómica tras evaluación nueva en la misma transacción batch
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'puntosTotales', 'mejorRacha', 'insignias', 'modulosCompletados', 'lastEvalId', 'updatedAt'
+                  ])
+                  && isValidId(incoming().lastEvalId)
+                  && (!('lastEvalId' in existing()) || incoming().lastEvalId != existing().lastEvalId)
+                  && !exists(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId))
+                  && existsAfter(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId))
+                  && getAfter(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId)).data.apprenticeUid == uid
+                  && incoming().puntosTotales == existing().puntosTotales + getAfter(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId)).data.puntosGamificados
+                  && incoming().mejorRacha >= existing().mejorRacha
+                  && incoming().mejorRacha == (
+                    getAfter(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId)).data.rachaMaxima > existing().mejorRacha
+                      ? getAfter(/databases/$(database)/documents/fichas/$(fichaId)/evaluaciones/$(incoming().lastEvalId)).data.rachaMaxima
+                      : existing().mejorRacha
+                  )
+                  && incoming().insignias.hasAll(existing().insignias)
+                  && incoming().modulosCompletados.hasAll(existing().modulosCompletados)
+                )
+                || (
+                  // Desbloqueo acotado de hito por módulo interactivo (+50 pts, máx. 4 módulos)
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'puntosTotales', 'modulosCompletados', 'insignias', 'updatedAt'
+                  ])
+                  && incoming().modulosCompletados.hasAll(existing().modulosCompletados)
+                  && incoming().modulosCompletados.size() == existing().modulosCompletados.size() + 1
+                  && incoming().puntosTotales == existing().puntosTotales + 50
+                  && incoming().mejorRacha == existing().mejorRacha
+                  && incoming().insignias.hasAll(existing().insignias)
+                )
+              )
+            )
+          );
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && isValidId(uid)
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+
+      // Subcollection: Evaluaciones
+      match /evaluaciones/{evalId} {
+        allow get: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(evalId)
+          && (
+            existing().apprenticeUid == request.auth.uid
+            || isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && (
+            existing().apprenticeUid == request.auth.uid
+            || existing().instructorUid == request.auth.uid
+            || isBootstrappedAdmin()
+          );
+
+        allow create: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(evalId)
+          && isValidEvaluation(incoming())
+          && incoming().apprenticeUid == request.auth.uid
+          && exists(/databases/$(database)/documents/fichas/$(fichaId))
+          && incoming().fichaCodigo == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && incoming().bonoRacha == (incoming().rachaMaxima >= 2 ? incoming().rachaMaxima * 25 : 0)
+          && incoming().puntosGamificados == (incoming().score * 100) + incoming().bonoRacha + 50
+          && (incoming().percentage * incoming().totalQuestions) >= ((incoming().score * 100) - incoming().totalQuestions)
+          && (incoming().percentage * incoming().totalQuestions) <= ((incoming().score * 100) + incoming().totalQuestions)
+          && (
+            isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+            || (
+              exists(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+              && get(/databases/$(database)/documents/fichas/$(fichaId)).data.estado == 'activa'
+              && get(/databases/$(database)/documents/fichas/$(fichaId)).data.evaluacionAbierta == true
+              && incoming().documentId == get(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid)).data.documentId
+            )
+          )
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && isValidId(evalId)
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+
+      // Subcollection: Tablero Público de Ranking (Sin PII, controlado por rankingMode)
+      match /ranking_tablero/{boardId} {
+        allow get: if isSignedIn()
+          && isValidId(fichaId)
+          && boardId == 'general'
+          && (
+            isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+            || (
+              exists(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+              && exists(/databases/$(database)/documents/fichas/$(fichaId))
+              && get(/databases/$(database)/documents/fichas/$(fichaId)).data.rankingMode in ['completo', 'solo_top3']
+            )
+          );
+
+        allow list: if false;
+
+        allow create: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && boardId == 'general'
+          && isValidRankingBoard(incoming())
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+          && incoming().fichaCodigo == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && boardId == 'general'
+          && isValidRankingBoard(incoming())
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin())
+          && incoming().fichaCodigo == existing().fichaCodigo
+          && incoming().instructorUid == existing().instructorUid
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && boardId == 'general'
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+
+      // Subcollection: Trazabilidad
+      match /trazabilidad/{eventoId} {
+        allow get: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(eventoId)
+          && (
+            existing().uid == request.auth.uid
+            || isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && (
+            existing().uid == request.auth.uid
+            || existing().instructorUid == request.auth.uid
+            || isBootstrappedAdmin()
+          );
+
+        allow create: if isSignedIn()
+          && isValidId(fichaId)
+          && isValidId(eventoId)
+          && isValidTraceabilityEvent(incoming())
+          && incoming().uid == request.auth.uid
+          && exists(/databases/$(database)/documents/fichas/$(fichaId))
+          && incoming().fichaCodigo == get(/databases/$(database)/documents/fichas/$(fichaId)).data.codigoFicha
+          && incoming().instructorUid == get(/databases/$(database)/documents/fichas/$(fichaId)).data.instructorUid
+          && (
+            isFichaOwner(fichaId)
+            || isBootstrappedAdmin()
+            || exists(/databases/$(database)/documents/fichas/$(fichaId)/aprendices/$(request.auth.uid))
+          )
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isAuthorizedInstructor()
+          && isValidId(fichaId)
+          && isValidId(eventoId)
+          && (isFichaOwner(fichaId) || isBootstrappedAdmin());
+      }
+    }
+  }
+}

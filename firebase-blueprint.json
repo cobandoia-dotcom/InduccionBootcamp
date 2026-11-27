@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "AuthorizedInstructor": {
+      "title": "AuthorizedInstructor",
+      "description": "Lista blanca de correos institucionales autorizados para asumir el rol de instructor.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "active", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "InstructorProfile": {
+      "title": "InstructorProfile",
+      "description": "Perfil de instructor autorizado para gestionar sus fichas en Cultura SENA.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["instructor", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Ficha": {
+      "title": "Ficha",
+      "description": "Grupo de formación SENA administrado por un instructor responsable.",
+      "type": "object",
+      "properties": {
+        "codigoFicha": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombrePrograma": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "centroFormacion": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "regional": { "type": "string", "maxLength": 120 },
+        "modalidad": { "type": "string", "enum": ["Presencial", "Virtual", "A distancia"] },
+        "jornada": { "type": "string", "enum": ["Diurna", "Nocturna", "Mixta", "Fines de Semana", "No aplica"] },
+        "fechaInicio": { "type": "string", "maxLength": 20 },
+        "fechaFin": { "type": "string", "maxLength": 20 },
+        "estado": { "type": "string", "enum": ["activa", "cerrada"] },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "aulaAccessCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "aulaAccessHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "rankingMode": { "type": "string", "enum": ["completo", "solo_top3", "oculto"] },
+        "videoPresentacionId": { "type": "string", "maxLength": 20 },
+        "videoHimnoId": { "type": "string", "maxLength": 20 },
+        "evaluacionAbierta": { "type": "boolean" },
+        "umbralApropiacion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "codigoFicha",
+        "nombrePrograma",
+        "centroFormacion",
+        "jornada",
+        "estado",
+        "instructorUid",
+        "instructorName",
+        "rankingMode",
+        "evaluacionAbierta",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FichaDirectory": {
+      "title": "FichaDirectory",
+      "description": "Metadatos públicos sin credenciales de una ficha para consulta puntual por código durante el ingreso del aprendiz.",
+      "type": "object",
+      "properties": {
+        "codigoFicha": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombrePrograma": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "centroFormacion": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "regional": { "type": "string", "maxLength": 120 },
+        "modalidad": { "type": "string", "enum": ["Presencial", "Virtual", "A distancia"] },
+        "jornada": { "type": "string", "enum": ["Diurna", "Nocturna", "Mixta", "Fines de Semana", "No aplica"] },
+        "fechaInicio": { "type": "string", "maxLength": 20 },
+        "fechaFin": { "type": "string", "maxLength": 20 },
+        "estado": { "type": "string", "enum": ["activa", "cerrada"] },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rankingMode": { "type": "string", "enum": ["completo", "solo_top3", "oculto"] },
+        "videoPresentacionId": { "type": "string", "maxLength": 20 },
+        "videoHimnoId": { "type": "string", "maxLength": 20 },
+        "evaluacionAbierta": { "type": "boolean" },
+        "umbralApropiacion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "codigoFicha",
+        "nombrePrograma",
+        "centroFormacion",
+        "jornada",
+        "estado",
+        "instructorUid",
+        "instructorName",
+        "rankingMode",
+        "evaluacionAbierta",
+        "updatedAt"
+      ]
+    },
+    "FichaCredential": {
+      "title": "FichaCredential",
+      "description": "Credenciales protegidas de aula de una ficha (solo lectura para el instructor propietario o validación interna en reglas).",
+      "type": "object",
+      "properties": {
+        "codigoFicha": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "aulaAccessCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "aulaAccessHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codigoFicha", "instructorUid", "updatedAt"]
+    },
+    "ApprenticeDocLock": {
+      "title": "ApprenticeDocLock",
+      "description": "Bloqueo anti-suplantación que vincula un documento ficticio con el uid de sesión y hash de PIN del aprendiz en una ficha.",
+      "type": "object",
+      "properties": {
+        "docKey": { "type": "string", "minLength": 7, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 3, "maxLength": 30, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fichaCodigo": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pinHash": { "type": "string", "minLength": 64, "maxLength": 128 },
+        "pinSalt": { "type": "string", "minLength": 16, "maxLength": 64 },
+        "pinCheckHash": { "type": "string", "minLength": 64, "maxLength": 128 },
+        "pinResetRequired": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "docKey",
+        "documentId",
+        "uid",
+        "fichaCodigo",
+        "instructorUid",
+        "pinHash",
+        "pinSalt",
+        "pinResetRequired",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApprenticeProfile": {
+      "title": "ApprenticeProfile",
+      "description": "Registro de aprendiz ficticio o participante dentro de una ficha específica.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fichaCodigo": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docKey": { "type": "string", "minLength": 7, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 3, "maxLength": 30, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombreCompleto": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "aulaAccessHashSubmitted": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "puntosTotales": { "type": "number" },
+        "mejorRacha": { "type": "number" },
+        "insignias": { "type": "array" },
+        "modulosCompletados": { "type": "array" },
+        "lastEvalId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "instructorUid",
+        "fichaCodigo",
+        "docKey",
+        "documentId",
+        "nombreCompleto",
+        "aulaAccessHashSubmitted",
+        "puntosTotales",
+        "mejorRacha",
+        "insignias",
+        "modulosCompletados",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EvaluationRecord": {
+      "title": "EvaluationRecord",
+      "description": "Resultado diagnóstico académico y puntaje gamificado desacoplado de un aprendiz en una ficha.",
+      "type": "object",
+      "properties": {
+        "fichaCodigo": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "apprenticeUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "apprenticeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "documentId": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "program": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "percentage": { "type": "number" },
+        "rachaMaxima": { "type": "number" },
+        "puntosGamificados": { "type": "number" },
+        "bonoRacha": { "type": "number" },
+        "insignias": { "type": "array" },
+        "axisBreakdown": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fichaCodigo",
+        "instructorUid",
+        "apprenticeUid",
+        "apprenticeName",
+        "documentId",
+        "program",
+        "score",
+        "totalQuestions",
+        "percentage",
+        "rachaMaxima",
+        "puntosGamificados",
+        "bonoRacha",
+        "insignias",
+        "axisBreakdown",
+        "createdAt"
+      ]
+    },
+    "TraceabilityEvent": {
+      "title": "TraceabilityEvent",
+      "description": "Evento de trazabilidad de actividad del aprendiz dentro de su ficha.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fichaCodigo": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "nombreAprendiz": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tipoEvento": {
+          "type": "string",
+          "enum": [
+            "ingreso_plataforma",
+            "modulo_identidad",
+            "video_abierto",
+            "video_visto",
+            "caso_reglamento",
+            "evaluacion_completada",
+            "participacion_sala"
+          ]
+        },
+        "detalle": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "instructorUid",
+        "fichaCodigo",
+        "documentId",
+        "nombreAprendiz",
+        "tipoEvento",
+        "detalle",
+        "createdAt"
+      ]
+    },
+    "FichaRankingBoard": {
+      "title": "FichaRankingBoard",
+      "description": "Tablero consolidado de gamificación sin PII por ficha, visible según rankingMode.",
+      "type": "object",
+      "properties": {
+        "fichaCodigo": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rankingMode": { "type": "string", "enum": ["completo", "solo_top3", "oculto"] },
+        "entries": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fichaCodigo", "instructorUid", "rankingMode", "entries", "updatedAt"]
+    },
+    "InstitutionalAsset": {
+      "title": "InstitutionalAsset",
+      "description": "Imagen oficial verificada de símbolos institucionales del SENA (Escudo, Bandera, Logosímbolo) cargada por el administrador.",
+      "type": "object",
+      "properties": {
+        "symbolId": { "type": "string", "enum": ["escudo", "bandera", "logosimbolo"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "imageDataUrl": { "type": "string", "minLength": 30, "maxLength": 700000 },
+        "sourceNote": { "type": "string", "maxLength": 200 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["symbolId", "title", "imageDataUrl", "sourceNote", "updatedByUid", "updatedAt"]
+    },
+    "PlatformConfigResource": {
+      "title": "PlatformConfigResource",
+      "description": "Recurso público de configuración general de la plataforma (ej. enlace oficial en Google Drive del manual audiovisual del aprendiz) administrado exclusivamente por el administrador.",
+      "type": "object",
+      "properties": {
+        "configId": { "type": "string", "enum": ["manual_audiovisual_aprendiz"] },
+        "driveUrl": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 512,
+          "pattern": "^https://drive\\.google\\.com/(file/d/[a-zA-Z0-9_\\-]{10,120}(/[a-zA-Z0-9_\\-]*)?(\\?[a-zA-Z0-9_\\-=&%.]+)?|(open|uc)\\?[a-zA-Z0-9_\\-=&%.]*id=[a-zA-Z0-9_\\-]{10,120}[a-zA-Z0-9_\\-=&%.]*|drive/(u/[0-9]+/)?folders/[a-zA-Z0-9_\\-]{10,120}(\\?[a-zA-Z0-9_\\-=&%.]+)?)$"
+        },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configId", "driveUrl", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/instructores_autorizados/{emailLower}": {
+      "schema": { "$ref": "#/entities/AuthorizedInstructor" },
+      "description": "Lista blanca de correos autorizados para asumir el rol de instructor."
+    },
+    "/instructores/{uid}": {
+      "schema": { "$ref": "#/entities/InstructorProfile" },
+      "description": "Perfiles de instructores autenticados."
+    },
+    "/fichas/{fichaId}": {
+      "schema": { "$ref": "#/entities/Ficha" },
+      "description": "Fichas de formación SENA administradas por cada instructor."
+    },
+    "/fichas_directorio/{fichaId}": {
+      "schema": { "$ref": "#/entities/FichaDirectory" },
+      "description": "Directorio sin credenciales ni PII para validar existencia y estado de una ficha específica."
+    },
+    "/fichas/{fichaId}/credenciales/{credId}": {
+      "schema": { "$ref": "#/entities/FichaCredential" },
+      "description": "Credenciales privadas de aula ('aula' y 'verificacion') aisladas del acceso de aprendices."
+    },
+    "/fichas/{fichaId}/documentos/{docKey}": {
+      "schema": { "$ref": "#/entities/ApprenticeDocLock" },
+      "description": "Vínculo único anti-suplantación entre documento ficticio, uid y hash de PIN por ficha."
+    },
+    "/fichas/{fichaId}/aprendices/{uid}": {
+      "schema": { "$ref": "#/entities/ApprenticeProfile" },
+      "description": "Aprendices registrados y su avance gamificado dentro de la ficha."
+    },
+    "/fichas/{fichaId}/evaluaciones/{evalId}": {
+      "schema": { "$ref": "#/entities/EvaluationRecord" },
+      "description": "Evaluaciones diagnósticas y puntajes gamificados de la ficha."
+    },
+    "/fichas/{fichaId}/trazabilidad/{eventoId}": {
+      "schema": { "$ref": "#/entities/TraceabilityEvent" },
+      "description": "Eventos cronológicos de trazabilidad de aprendices por ficha."
+    },
+    "/fichas/{fichaId}/ranking_tablero/{boardId}": {
+      "schema": { "$ref": "#/entities/FichaRankingBoard" },
+      "description": "Tablero de ranking gamificado sin PII de la ficha."
+    },
+    "/configuracion_institucional/{symbolId}": {
+      "schema": { "$ref": "#/entities/InstitutionalAsset" },
+      "description": "Imágenes oficiales verificadas del Escudo, Bandera y Logosímbolo SENA administradas exclusivamente por el administrador."
+    },
+    "/configuracion_plataforma/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfigResource" },
+      "description": "Configuración pública general administrada exclusivamente por el administrador (manual audiovisual del aprendiz en Google Drive)."
+    }
+  }
+}

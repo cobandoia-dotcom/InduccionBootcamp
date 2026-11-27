@@ -1,0 +1,6 @@
+{
+  "name": "Cultura SENA · Inducción y Sensibilización",
+  "description": "Plataforma interactiva para instructores y aprendices SENA: apropiación de identidad institucional, simulador del Reglamento del Aprendiz, evaluación diagnóstica y sensibilización en tiempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

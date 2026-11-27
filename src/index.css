@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root,
+:root[data-sena-palette="verde"] {
+  --sena-primary: #1B6B00;
+  --sena-primary-hover: #145200;
+  --sena-primary-fg: #FFFFFF;
+  --sena-brand: #39A900;
+  --sena-soft: #EEF5EB;
+  --sena-soft-border: rgba(27, 107, 0, 0.28);
+  --sena-accent-text: #1B6B00;
+}
+
+:root[data-sena-palette="azul"] {
+  --sena-primary: #00324D;
+  --sena-primary-hover: #002336;
+  --sena-primary-fg: #FFFFFF;
+  --sena-brand: #005582;
+  --sena-soft: #EBF3F7;
+  --sena-soft-border: rgba(0, 50, 77, 0.28);
+  --sena-accent-text: #00324D;
+}
+
+:root[data-sena-palette="naranja"] {
+  --sena-primary: #C24900;
+  --sena-primary-hover: #9E3B00;
+  --sena-primary-fg: #FFFFFF;
+  --sena-brand: #FC7323;
+  --sena-soft: #FFF1E8;
+  --sena-soft-border: rgba(194, 73, 0, 0.28);
+  --sena-accent-text: #B84300;
+}
+
+.dark,
+.dark[data-sena-palette="verde"] {
+  --sena-primary: #39A900;
+  --sena-primary-hover: #46C404;
+  --sena-primary-fg: #071204;
+  --sena-brand: #4ED10A;
+  --sena-soft: rgba(57, 169, 0, 0.16);
+  --sena-soft-border: rgba(78, 209, 10, 0.35);
+  --sena-accent-text: #65E322;
+}
+
+.dark[data-sena-palette="azul"] {
+  --sena-primary: #38BDF8;
+  --sena-primary-hover: #7DD3FC;
+  --sena-primary-fg: #041824;
+  --sena-brand: #38BDF8;
+  --sena-soft: rgba(56, 189, 248, 0.14);
+  --sena-soft-border: rgba(56, 189, 248, 0.35);
+  --sena-accent-text: #7DD3FC;
+}
+
+.dark[data-sena-palette="naranja"] {
+  --sena-primary: #FC7323;
+  --sena-primary-hover: #FF8B47;
+  --sena-primary-fg: #1F0B00;
+  --sena-brand: #FC7323;
+  --sena-soft: rgba(252, 115, 35, 0.16);
+  --sena-soft-border: rgba(252, 115, 35, 0.38);
+  --sena-accent-text: #FF9457;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    transition: background-color 320ms cubic-bezier(0.16, 1, 0.3, 1), color 240ms ease-out;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :where(button, a, input, select, textarea, [role="button"]):focus-visible {
+    outline: 2px solid var(--sena-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

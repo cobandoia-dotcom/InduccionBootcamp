@@ -1,0 +1,59 @@
+{
+  "2894512": {
+    "fichaCodigo": "2894512",
+    "rankingMode": "completo",
+    "updatedAt": "2026-11-24T10:00:00.000Z",
+    "entries": [
+      {
+        "uid": "fict-2894512-1",
+        "aliasPublico": "Aprendiz Ficticio 01 (Sofía V.)",
+        "puntosTotales": 1125,
+        "mejorRacha": 7,
+        "insignias": [
+          "primer_diagnostico",
+          "embajador_identidad",
+          "racha_x5",
+          "apropiacion_total"
+        ]
+      },
+      {
+        "uid": "fict-2894512-3",
+        "aliasPublico": "Aprendiz Ficticio 03 (Daniela L.)",
+        "puntosTotales": 950,
+        "mejorRacha": 4,
+        "insignias": [
+          "primer_diagnostico",
+          "embajador_identidad"
+        ]
+      },
+      {
+        "uid": "fict-2894512-2",
+        "aliasPublico": "Aprendiz Ficticio 02 (Mateo Q.)",
+        "puntosTotales": 725,
+        "mejorRacha": 3,
+        "insignias": [
+          "primer_diagnostico"
+        ]
+      }
+    ]
+  },
+  "2901844": {
+    "fichaCodigo": "2901844",
+    "rankingMode": "completo",
+    "updatedAt": "2026-11-24T10:00:00.000Z",
+    "entries": [
+      {
+        "uid": "fict-2901844-1",
+        "aliasPublico": "Aprendiz Ficticio 04 (Carlos P.)",
+        "puntosTotales": 1100,
+        "mejorRacha": 6,
+        "insignias": [
+          "primer_diagnostico",
+          "embajador_identidad",
+          "racha_x5",
+          "apropiacion_total"
+        ]
+      }
+    ]
+  }
+}

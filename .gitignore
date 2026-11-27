@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+data/server-secrets.json
+data/auth-rate-limits.json
+data/instructor-pin.json
+

@@ -1,0 +1,167 @@
+[
+  {
+    "id": "eval-base-1",
+    "apprenticeName": "Valentina Rojas Méndez",
+    "documentId": "1023481920",
+    "ficha": "2894512",
+    "program": "Análisis y Desarrollo de Software",
+    "score": 9,
+    "totalQuestions": 10,
+    "percentage": 90,
+    "axisBreakdown": {
+      "identidad": {
+        "correct": 3,
+        "total": 3,
+        "percentage": 100
+      },
+      "derechos": {
+        "correct": 2,
+        "total": 2,
+        "percentage": 100
+      },
+      "deberes": {
+        "correct": 2,
+        "total": 3,
+        "percentage": 67
+      },
+      "debido_proceso": {
+        "correct": 2,
+        "total": 2,
+        "percentage": 100
+      }
+    },
+    "createdAt": "2026-11-23T09:15:00.000Z"
+  },
+  {
+    "id": "eval-base-2",
+    "apprenticeName": "Brayan Stiven Ortiz",
+    "documentId": "1007542198",
+    "ficha": "2894512",
+    "program": "Análisis y Desarrollo de Software",
+    "score": 6,
+    "totalQuestions": 10,
+    "percentage": 60,
+    "axisBreakdown": {
+      "identidad": {
+        "correct": 2,
+        "total": 3,
+        "percentage": 67
+      },
+      "derechos": {
+        "correct": 2,
+        "total": 2,
+        "percentage": 100
+      },
+      "deberes": {
+        "correct": 1,
+        "total": 3,
+        "percentage": 33
+      },
+      "debido_proceso": {
+        "correct": 1,
+        "total": 2,
+        "percentage": 50
+      }
+    },
+    "createdAt": "2026-11-23T09:24:00.000Z"
+  },
+  {
+    "id": "eval-base-3",
+    "apprenticeName": "Laura Camila Pineda",
+    "documentId": "1031654890",
+    "ficha": "2894512",
+    "program": "Análisis y Desarrollo de Software",
+    "score": 8,
+    "totalQuestions": 10,
+    "percentage": 80,
+    "axisBreakdown": {
+      "identidad": {
+        "correct": 3,
+        "total": 3,
+        "percentage": 100
+      },
+      "derechos": {
+        "correct": 2,
+        "total": 2,
+        "percentage": 100
+      },
+      "deberes": {
+        "correct": 2,
+        "total": 3,
+        "percentage": 67
+      },
+      "debido_proceso": {
+        "correct": 1,
+        "total": 2,
+        "percentage": 50
+      }
+    },
+    "createdAt": "2026-11-23T09:40:00.000Z"
+  },
+  {
+    "id": "eval-base-4",
+    "apprenticeName": "Johan Sebastián Herrera",
+    "documentId": "1014289712",
+    "ficha": "2894512",
+    "program": "Análisis y Desarrollo de Software",
+    "score": 5,
+    "totalQuestions": 10,
+    "percentage": 50,
+    "axisBreakdown": {
+      "identidad": {
+        "correct": 2,
+        "total": 3,
+        "percentage": 67
+      },
+      "derechos": {
+        "correct": 1,
+        "total": 2,
+        "percentage": 50
+      },
+      "deberes": {
+        "correct": 1,
+        "total": 3,
+        "percentage": 33
+      },
+      "debido_proceso": {
+        "correct": 1,
+        "total": 2,
+        "percentage": 50
+      }
+    },
+    "createdAt": "2026-11-23T10:05:00.000Z"
+  },
+  {
+    "id": "eval-base-5",
+    "apprenticeName": "Mariana Gómez Castaño",
+    "documentId": "1054872310",
+    "ficha": "2901844",
+    "program": "Gestión Administrativa",
+    "score": 9,
+    "totalQuestions": 10,
+    "percentage": 90,
+    "axisBreakdown": {
+      "identidad": {
+        "correct": 3,
+        "total": 3,
+        "percentage": 100
+      },
+      "derechos": {
+        "correct": 2,
+        "total": 2,
+        "percentage": 100
+      },
+      "deberes": {
+        "correct": 3,
+        "total": 3,
+        "percentage": 100
+      },
+      "debido_proceso": {
+        "correct": 1,
+        "total": 2,
+        "percentage": 50
+      }
+    },
+    "createdAt": "2026-11-24T08:12:00.000Z"
+  }
+]
